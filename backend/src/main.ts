@@ -14,13 +14,26 @@ async function bootstrap() {
       transform: true,
     }),
   );
-  const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
-    .split(',')
-    .map((origin) => origin.trim());
+
+  const allowedOrigins = [
+    'http://localhost:5173',
+    'https://portfolio-mauve-ten-86.vercel.app',
+    'https://portfolio-git-main-game1-41d4.vercel.app',
+  ];
+
   app.enableCors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('CORS: Origin ruxsat etilmagan'));
+      }
+    },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
+
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();
