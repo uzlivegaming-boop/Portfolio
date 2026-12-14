@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Link, useNavigate } from "react-router-dom";
+import axios from "axios";
 import AnimatedText from "./components/AnimatedText";
 import {
   AnimatePresence,
@@ -17,7 +18,8 @@ import "./index.css";
 
 const TELEGRAM = "https://t.me/Stranger_Vibe";
 const STORAGE_KEY = "my-portfolio-projects-v1";
-const SESSION_KEY = "my-portfolio-admin-session";
+const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "");
+const api = axios.create({ baseURL: `${API_URL}/api`, withCredentials: true });
 const starterProjects = [
   { id: "playzone", name: "PlayZone", type: "Website", category: "Full Stack Platform", description: "O'yinlar va gaming hamjamiyati uchun zamonaviy platforma.", tech: ["React", "NestJS", "Prisma"], demo: "", github: "", image: "", published: true },
   { id: "lumiere", name: "Lumiere Restaurant", type: "Website", category: "Restaurant & E-commerce", description: "Buyurtma, menyu va bron qilish imkoniyatlariga ega restoran platformasi.", tech: ["React", "Express", "Prisma"], demo: "", github: "", image: "", published: true },
@@ -33,7 +35,15 @@ function useProjects() {
     try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || starterProjects; }
     catch { return starterProjects; }
   });
-  useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(projects)), [projects]);
+  useEffect(() => {
+    let active = true;
+    api.get("/projects")
+      .then(({ data }) => {
+        if (active) setProjects(data);
+      })
+      .catch(() => { });
+    return () => { active = false; };
+  }, []);
   return [projects, setProjects];
 }
 
@@ -172,7 +182,7 @@ function Home({ projects }) {
         <a className="scroll-cue" href="#about"><span>SCROLL TO EXPLORE</span><ArrowDown size={15} /></a>
       </section>
 
-            <div className="marquee">
+      <div className="marquee">
         <div className="marquee-track">
           <span>
             DESIGN ✦ DEVELOP ✦ CREATE ✦ INNOVATE ✦
@@ -221,17 +231,96 @@ function Home({ projects }) {
   </>;
 }
 
+
 function AdminLogin({ onLogin }) {
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [show, setShow] = useState(false);
-  const submit = e => { e.preventDefault(); if (password === (import.meta.env.VITE_ADMIN_PASSWORD || "ChangeThisPassword123!")) { onLogin(); } else setError("Parol noto'g'ri."); };
-  return <div className="admin-screen"><form className="login-card glass" onSubmit={submit}>
-    <div className="admin-mark"><LockKeyhole size={25} /></div><span className="admin-kicker">PRIVATE AREA</span><h1>Admin <em>Login</em></h1><p>Portfolio boshqaruv paneliga kirish.</p>
-    <label>Admin password</label><div className="password-field"><input type={show ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Parolni kiriting" autoFocus /><button type="button" onClick={() => setShow(!show)}>{show ? <EyeOff /> : <Eye />}</button></div>
-    {error && <div className="form-error">{error}</div>}<button className="button-primary full-button">Kirish <ArrowUpRight size={16} /></button><Link className="back-link" to="/">← Portfolio'ga qaytish</Link>
-  </form></div>;
+  const [loading, setLoading] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      await api.post("/auth/login", { username, password });
+      onLogin();
+    } catch (err) {
+      setError(err.response?.data?.message || "Kirishda xatolik yuz berdi.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="admin-screen">
+      <form className="login-card glass" onSubmit={submit}>
+        <div className="admin-mark">
+          <LockKeyhole size={25} />
+        </div>
+
+        <span className="admin-kicker">PRIVATE AREA</span>
+
+        <h1>
+          Admin <em>Login</em>
+        </h1>
+
+        <p>Portfolio boshqaruv paneliga kirish.</p>
+
+        <label htmlFor="admin-username">Admin username</label>
+        <input
+          id="admin-username"
+          className="admin-login-input"
+          type="text"
+          required
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="Username"
+          autoComplete="username"
+          autoFocus
+        />
+
+        <label htmlFor="admin-password">Admin password</label>
+
+        <div className="admin-password-field">
+          <input
+            id="admin-password"
+            className="admin-login-input"
+            type={show ? "text" : "password"}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Parolni kiriting"
+            autoComplete="current-password"
+          />
+
+          <button
+            type="button"
+            className="admin-password-toggle"
+            onClick={() => setShow(!show)}
+            aria-label={show ? "Parolni yashirish" : "Parolni ko‘rsatish"}
+          >
+            {show ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
+
+        {error && <div className="form-error">{error}</div>}
+
+        <button className="button-primary full-button" disabled={loading}>
+          {loading ? "Tekshirilmoqda..." : "Kirish"}
+          <ArrowUpRight size={16} />
+        </button>
+
+        <Link className="back-link" to="/">
+          ← Portfolio'ga qaytish
+        </Link>
+      </form>
+    </div>
+  );
 }
+
 
 const blankProject = { name: "", type: "Website", category: "", description: "", techText: "", demo: "", github: "", image: "", published: true };
 function AdminDashboard({ projects, setProjects, onLogout }) {
@@ -240,15 +329,50 @@ function AdminDashboard({ projects, setProjects, onLogout }) {
   const [notice, setNotice] = useState("");
   const openNew = () => { setEditing("new"); setForm(blankProject); };
   const openEdit = p => { setEditing(p.id); setForm({ ...p, techText: (p.tech || []).join(", ") }); };
-  const save = e => {
+  const save = async e => {
     e.preventDefault();
-    const item = { ...form, id: editing === "new" ? crypto.randomUUID() : editing, tech: form.techText.split(",").map(x => x.trim()).filter(Boolean) };
-    delete item.techText;
-    setProjects(old => editing === "new" ? [item, ...old] : old.map(p => p.id === editing ? item : p));
-    setEditing(null); setNotice("Loyiha saqlandi."); setTimeout(() => setNotice(""), 2500);
+    const payload = {
+      name: form.name,
+      type: form.type,
+      category: form.category,
+      description: form.description,
+      tech: form.techText.split(",").map(x => x.trim()).filter(Boolean),
+      demo: form.demo,
+      github: form.github,
+      image: form.image,
+      published: form.published,
+    };
+    try {
+      const response = editing === "new"
+        ? await api.post("/projects", payload)
+        : await api.patch(`/projects/${editing}`, payload);
+      setProjects(old => editing === "new"
+        ? [response.data, ...old]
+        : old.map(p => p.id === editing ? response.data : p));
+      setEditing(null); setNotice("Loyiha saqlandi."); setTimeout(() => setNotice(""), 2500);
+    } catch (err) {
+      setNotice(err.response?.data?.message || "Loyihani saqlab bo‘lmadi.");
+    }
   };
-  const remove = id => { if (confirm("Bu loyihani o'chirishni xohlaysizmi?")) setProjects(old => old.filter(p => p.id !== id)); };
-  const toggle = id => setProjects(old => old.map(p => p.id === id ? { ...p, published: !p.published } : p));
+  const remove = async id => {
+    if (!confirm("Bu loyihani o'chirishni xohlaysizmi?")) return;
+    try {
+      await api.delete(`/projects/${id}`);
+      setProjects(old => old.filter(p => p.id !== id));
+    } catch (err) {
+      setNotice(err.response?.data?.message || "Loyihani o‘chirib bo‘lmadi.");
+    }
+  };
+  const toggle = async id => {
+    const project = projects.find(p => p.id === id);
+    if (!project) return;
+    try {
+      const { data } = await api.patch(`/projects/${id}`, { published: !project.published });
+      setProjects(old => old.map(p => p.id === id ? data : p));
+    } catch (err) {
+      setNotice(err.response?.data?.message || "Holatni o‘zgartirib bo‘lmadi.");
+    }
+  };
   return <div className="admin-layout">
     <aside className="admin-sidebar"><Link className="logo" to="/">M<span>.</span>Y</Link><div className="sidebar-label">WORKSPACE</div><div className="sidebar-item active"><LayoutDashboard size={17} /> Projects</div><div className="sidebar-bottom"><button onClick={onLogout}><LogOut size={17} /> Chiqish</button><Link to="/">← Saytga qaytish</Link></div></aside>
     <main className="admin-main"><div className="admin-top"><div><span className="admin-kicker">CONTROL CENTER</span><h1>Projects <em>管理</em></h1><p>Portfolio loyihalarini shu yerdan boshqaring.</p></div><button className="button-primary" onClick={openNew}><Plus size={17} /> Yangi loyiha</button></div>
@@ -275,10 +399,28 @@ function AdminDashboard({ projects, setProjects, onLogout }) {
 }
 
 function AdminRoute({ projects, setProjects }) {
-  const [loggedIn, setLoggedIn] = useState(sessionStorage.getItem(SESSION_KEY) === "yes");
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [checking, setChecking] = useState(true);
   const navigate = useNavigate();
-  const login = () => { sessionStorage.setItem(SESSION_KEY, "yes"); setLoggedIn(true); };
-  const logout = () => { sessionStorage.removeItem(SESSION_KEY); setLoggedIn(false); navigate("/"); };
+  useEffect(() => {
+    api.get("/auth/profile")
+      .then(() => setLoggedIn(true))
+      .catch(() => setLoggedIn(false))
+      .finally(() => setChecking(false));
+  }, []);
+  useEffect(() => {
+    if (!loggedIn) return;
+    api.get("/projects/admin/all")
+      .then(({ data }) => setProjects(data))
+      .catch(() => { });
+  }, [loggedIn, setProjects]);
+  const login = () => setLoggedIn(true);
+  const logout = async () => {
+    try { await api.post("/auth/logout"); } catch { }
+    setLoggedIn(false);
+    navigate("/");
+  };
+  if (checking) return null;
   return loggedIn ? <AdminDashboard projects={projects} setProjects={setProjects} onLogout={logout} /> : <AdminLogin onLogin={login} />;
 }
 

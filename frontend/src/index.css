@@ -1311,6 +1311,103 @@ body,
   box-shadow: 0 15px 40px rgba(139, 92, 246, 0.15);
 }
 
+
+
+
+/* ADMIN LOGIN INPUT FIX */
+.login-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.login-card .admin-kicker,
+.login-card .admin-mark {
+    align-self: flex-start;
+}
+
+.login-card label {
+    margin-bottom: 8px;
+}
+
+.admin-login-input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding: 0 15px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 10px;
+    outline: none;
+    background: rgba(255, 255, 255, .05);
+    color: #fff;
+    font-size: 13px;
+    transition: .25s ease;
+}
+
+.admin-login-input::placeholder {
+    color: #77768f;
+}
+
+.admin-login-input:focus {
+    border-color: #a78bfa;
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, .12);
+}
+
+.login-card > .admin-login-input {
+    margin-bottom: 19px;
+}
+
+.admin-password-field {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 48px;
+    margin-bottom: 20px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .05);
+    overflow: hidden;
+    transition: .25s ease;
+}
+
+.admin-password-field:focus-within {
+    border-color: #a78bfa;
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, .12);
+}
+
+.admin-password-field .admin-login-input {
+    flex: 1;
+    width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.admin-password-toggle {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: #aaa8bd;
+}
+
+.admin-password-toggle:hover {
+    color: #a78bfa;
+}
+
+.login-card .full-button {
+    min-height: 46px;
+    margin-top: 3px;
+}
+
+
+
+
 /* MOBILE */
 @media (max-width: 600px) {
   .marquee {
